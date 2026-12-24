@@ -6,7 +6,8 @@ const { spawn } = require('child_process');
 let mainWindow = null;
 let currentEngineProcess = null;
 
-const APP_DATA_DIR = path.join(process.env.PROGRAMDATA || 'C:\\ProgramData', 'BartovBee_MP3Studio');
+const APP_DATA_BASE = process.env.LOCALAPPDATA || app.getPath('appData');
+const APP_DATA_DIR = path.join(APP_DATA_BASE, 'BartovBee_MP3Studio');
 if (!fs.existsSync(APP_DATA_DIR)) {
   fs.mkdirSync(APP_DATA_DIR, { recursive: true });
 }
