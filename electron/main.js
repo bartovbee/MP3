@@ -53,8 +53,17 @@ function getAppRoot() {
   return app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '..');
 }
 
-function getEnginePath() {
-  return path.join(getAppRoot(), 'engine', 'dotu_engine.py');
+function getEngineCommand() {
+  if (app.isPackaged) {
+    return {
+      executable: path.join(process.resourcesPath, 'engine', 'mp3-engine.exe'),
+      argsPrefix: []
+    };
+  }
+  return {
+    executable: getPythonExecutable(),
+    argsPrefix: [path.join(__dirname, '..', 'engine', 'dotu_engine.py')]
+  };
 }
 
 function getFfmpegPath() {
@@ -197,14 +206,14 @@ ipcMain.handle('open-external-url', (_e, url) => {
 
 // Clear cache handler
 ipcMain.handle('clear-cache', async () => {
-  const pyExe = getPythonExecutable();
+  const command = getEngineCommand();
   return new Promise((resolve) => {
-    const proc = spawn(pyExe, ['-c', 'import yt_dlp; yt_dlp.YoutubeDL({"quiet":True}).cache.remove()'], {
-      windowsHide: true
+    const proc = spawn(command.executable, [...command.argsPrefix, '--clear-cache'], {
+      windowsHide: true,
+      env: process.env
     });
-    proc.on('close', (code) => {
-      resolve(code === 0);
-    });
+    proc.on('close', (code) => resolve(code === 0));
+    proc.on('error', () => resolve(false));
   });
 });
 
@@ -214,8 +223,7 @@ ipcMain.handle('start-download', async (_e, config) => {
     return { error: 'Unduhan sedang berjalan.' };
   }
 
-  const pyExe = getPythonExecutable();
-  const engineScript = getEnginePath();
+  const command = getEngineCommand();
   const tempConfigFile = path.join(APP_DATA_DIR, `job_${Date.now()}.json`);
 
   try {
@@ -227,7 +235,7 @@ ipcMain.handle('start-download', async (_e, config) => {
   const env = { ...process.env };
   const bundledFfmpeg = getFfmpegPath();
   if (bundledFfmpeg) env.PATH = bundledFfmpeg + path.delimiter + (env.PATH || '');
-  currentEngineProcess = spawn(pyExe, [engineScript, tempConfigFile], {
+  currentEngineProcess = spawn(command.executable, [...command.argsPrefix, tempConfigFile], {
     cwd: getAppRoot(),
     env,
     windowsHide: true,
