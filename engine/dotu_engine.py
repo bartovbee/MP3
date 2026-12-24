@@ -308,7 +308,7 @@ class BatchDownloader:
         self.bitrate = str(config.get("bitrate", "320"))
         self.workers = int(config.get("workers", 3))
         self.split_enabled = bool(config.get("split", False))
-        self.cookie_choice = config.get("cookie_browser", "auto").strip().lower()
+        self.cookie_choice = config.get("cookie_browser", "none").strip().lower()
         self.cookie_browser = None
         self.cookie_profile = None
         self.delay_mode = config.get("delay_mode", "2 - 4s (Aman)")
@@ -475,15 +475,18 @@ class BatchDownloader:
             except Exception as e:
                 err_str = str(e)
                 # Auto-Fallback jika file cookie terkunci oleh browser atau format signature terkendala
-                if any(k in err_str.lower() for k in ["cookie", "database", "sharing violation", "requested format is not available"]):
+                # Windows DPAPI may prevent yt-dlp from decrypting browser cookies.
+                # Retry once without browser cookies; do not keep retrying a broken profile.
+                low_err = err_str.lower()
+                if any(k in low_err for k in ["dpapi", "failed to decrypt", "cookie", "database", "sharing violation"]):
                     if self.cookie_browser and self.cookie_browser != "none":
-                        log(f"[{idx}/{total}] Sesi cookie browser terkunci/dibatasi. Beralih otomatis ke Klien Android Aman sat-set_...", "warn")
+                        log(f"[{idx}/{total}] Gagal membaca cookie browser (termasuk DPAPI). Mencoba ulang tanpa cookie browser...", "warn")
                         self.cookie_browser = "none"
                         self.cookie_profile = None
                         time.sleep(0.5)
                         continue
 
-                is_rate_limit = any(keyword in err_str.lower() for keyword in ["429", "403", "too many", "sign in", "bot", "confirm"])
+                is_rate_limit = any(keyword in low_err for keyword in ["429", "403", "too many", "sign in", "bot", "confirm"])
 
                 if is_rate_limit and attempt < max_attempts:
                     cooldown = backoff_delays[attempt - 1]
