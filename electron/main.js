@@ -74,7 +74,7 @@ function getFfmpegPath() {
 
 function createMainWindow() {
   mainWindow = new BrowserWindow({
-    title: 'MP3 Studio by rtrw_ : YouTube Audio & Video Slicer Studio',
+    title: 'MP3 Studio by BartovBee',
     width: 1220,
     height: 880,
     minWidth: 1040,
