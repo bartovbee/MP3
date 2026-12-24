@@ -35,16 +35,31 @@ function saveSettings(data) {
 
 function getPythonExecutable() {
   const localAppData = process.env.LOCALAPPDATA || '';
-  const python314 = path.join(localAppData, 'Python', 'pythoncore-3.14-64', 'python.exe');
-  if (fs.existsSync(python314)) return python314;
-
-  const python312 = path.join(localAppData, 'Programs', 'Python', 'Python312', 'python.exe');
-  if (fs.existsSync(python312)) return python312;
-
-  const python311 = path.join(localAppData, 'Programs', 'Python', 'Python311', 'python.exe');
-  if (fs.existsSync(python311)) return python311;
-
+  const candidates = [
+    path.join(process.resourcesPath || '', 'python', 'python.exe'),
+    path.join(process.resourcesPath || '', 'app.asar.unpacked', 'python', 'python.exe'),
+    path.join(localAppData, 'Programs', 'Python', 'Python314', 'python.exe'),
+    path.join(localAppData, 'Programs', 'Python', 'Python313', 'python.exe'),
+    path.join(localAppData, 'Programs', 'Python', 'Python312', 'python.exe'),
+    path.join(localAppData, 'Programs', 'Python', 'Python311', 'python.exe')
+  ];
+  for (const candidate of candidates) {
+    if (candidate && fs.existsSync(candidate)) return candidate;
+  }
   return 'python';
+}
+
+function getAppRoot() {
+  return app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '..');
+}
+
+function getEnginePath() {
+  return path.join(getAppRoot(), 'engine', 'dotu_engine.py');
+}
+
+function getFfmpegPath() {
+  const candidate = path.join(getAppRoot(), 'ffmpeg');
+  return fs.existsSync(path.join(candidate, 'ffmpeg.exe')) ? candidate : null;
 }
 
 function createMainWindow() {
@@ -200,7 +215,7 @@ ipcMain.handle('start-download', async (_e, config) => {
   }
 
   const pyExe = getPythonExecutable();
-  const engineScript = path.resolve(__dirname, '..', 'engine', 'dotu_engine.py');
+  const engineScript = getEnginePath();
   const tempConfigFile = path.join(APP_DATA_DIR, `job_${Date.now()}.json`);
 
   try {
@@ -209,8 +224,12 @@ ipcMain.handle('start-download', async (_e, config) => {
     return { error: `Gagal menyiapkan antrean: ${err.message}` };
   }
 
+  const env = { ...process.env };
+  const bundledFfmpeg = getFfmpegPath();
+  if (bundledFfmpeg) env.PATH = bundledFfmpeg + path.delimiter + (env.PATH || '');
   currentEngineProcess = spawn(pyExe, [engineScript, tempConfigFile], {
-    cwd: path.resolve(__dirname, '..'),
+    cwd: getAppRoot(),
+    env,
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe']
   });
