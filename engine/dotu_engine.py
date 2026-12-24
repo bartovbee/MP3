@@ -452,15 +452,6 @@ class BatchDownloader:
                 safe_title = sanitize_filename(title)
                 output_path = find_downloaded_file(self.download_folder, title, self.format_choice, created_after=started_at)
                 if not output_path or not os.path.isfile(output_path) or os.path.getsize(output_path) <= 0:
-                    # Check newly created files only; never declare success without a verified output.
-                    candidates = []
-                    for name in os.listdir(self.download_folder):
-                        full = os.path.join(self.download_folder, name)
-                        if name not in before and os.path.isfile(full) and name.lower().endswith("." + self.format_choice):
-                            candidates.append(full)
-                    if len(candidates) == 1:
-                        output_path = candidates[0]
-                if not output_path or not os.path.isfile(output_path) or os.path.getsize(output_path) <= 0:
                     raise RuntimeError(
                         f"Konversi {self.format_choice.upper()} tidak menghasilkan file. "
                         "Periksa FFmpeg/FFprobe dan pesan post-processing di log."
@@ -602,6 +593,8 @@ class BatchDownloader:
 
 
 def main():
+    if "--clear-cache" in sys.argv:
+        sys.exit(0 if clear_ytdlp_cache() else 1)
     if len(sys.argv) < 2:
         # Read from stdin
         try:
