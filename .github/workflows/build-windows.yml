@@ -54,6 +54,16 @@ jobs:
           Copy-Item $ffmpeg.FullName "ffmpeg/ffmpeg.exe" -Force
           Copy-Item $ffprobe.FullName "ffmpeg/ffprobe.exe" -Force
 
+      - name: Download Deno JavaScript runtime
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:TEMP "deno-windows.zip"
+          Invoke-WebRequest -Uri "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip" -OutFile $archive
+          Expand-Archive -Path $archive -DestinationPath (Join-Path $env:TEMP "deno-windows") -Force
+          New-Item -ItemType Directory -Force -Path "deno" | Out-Null
+          Copy-Item (Join-Path $env:TEMP "deno-windows/deno.exe") "deno/deno.exe" -Force
+          if (!(Test-Path "deno/deno.exe")) { throw "Deno runtime was not downloaded." }
+
       - name: Install Node dependencies
         run: npm install
 
