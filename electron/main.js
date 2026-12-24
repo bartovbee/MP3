@@ -251,6 +251,8 @@ ipcMain.handle('start-download', async (_e, config) => {
   const env = { ...process.env };
   const bundledFfmpeg = getFfmpegPath();
   if (bundledFfmpeg) env.PATH = bundledFfmpeg + path.delimiter + (env.PATH || '');
+  const bundledDeno = path.join(getAppRoot(), 'deno');
+  if (fs.existsSync(path.join(bundledDeno, 'deno.exe'))) env.PATH = bundledDeno + path.delimiter + (env.PATH || '');
   currentEngineProcess = spawn(command.executable, [...command.argsPrefix, tempConfigFile], {
     cwd: getAppRoot(),
     env,
