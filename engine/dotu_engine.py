@@ -356,11 +356,6 @@ class BatchDownloader:
             "fragment_retries": 10,
             "file_access_retries": 5,
             "socket_timeout": 30,
-            "extractor_args": {
-                "youtube": {
-                    "player_client": ["android", "web"],
-                }
-            },
         }
 
         if node_bin:
