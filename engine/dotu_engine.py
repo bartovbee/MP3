@@ -142,6 +142,20 @@ def get_ffprobe_bin():
     return "ffprobe"
 
 
+def get_deno_bin():
+    # In packaged builds, the engine lives in resources/engine and Deno in resources/deno.
+    candidates = [
+        os.path.join(os.path.dirname(os.path.abspath(sys.executable)), "..", "deno", "deno.exe"),
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "deno", "deno.exe"),
+    ]
+    for candidate in candidates:
+        candidate = os.path.abspath(candidate)
+        if os.path.isfile(candidate):
+            return candidate
+    import shutil
+    return shutil.which("deno")
+
+
 def get_node_bin():
     paths = [
         r"C:\Program Files\nodejs\node.exe",
@@ -343,6 +357,7 @@ class BatchDownloader:
         ffmpeg_bin = get_ffmpeg_bin()
         ffmpeg_dir = os.path.dirname(ffmpeg_bin) if os.path.dirname(ffmpeg_bin) else None
 
+        deno_bin = get_deno_bin()
         node_bin = get_node_bin()
         opts = {
             "no_playlist": True,
@@ -358,7 +373,10 @@ class BatchDownloader:
             "socket_timeout": 30,
         }
 
-        if node_bin:
+        if deno_bin:
+            opts["js_runtimes"] = {"deno": {"path": deno_bin}}
+            opts["remote_components"] = ["ejs:github"]
+        elif node_bin:
             opts["js_runtimes"] = {"node": {"path": node_bin}}
             opts["remote_components"] = ["ejs:github"]
 
