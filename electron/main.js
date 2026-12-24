@@ -168,6 +168,21 @@ ipcMain.handle('pick-folder', async (_e, defaultPath) => {
   return null;
 });
 
+ipcMain.handle('save-log', async (_e, content) => {
+  const result = await dialog.showSaveDialog(mainWindow, {
+    title: 'Simpan Log MP3 Studio',
+    defaultPath: `MP3-Studio-Log-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`,
+    filters: [{ name: 'Text Log', extensions: ['txt'] }]
+  });
+  if (result.canceled || !result.filePath) return { canceled: true };
+  try {
+    fs.writeFileSync(result.filePath, String(content || ''), 'utf-8');
+    return { success: true, filePath: result.filePath };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
 ipcMain.handle('pick-txt-file', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Pilih File Daftar URL YouTube',
