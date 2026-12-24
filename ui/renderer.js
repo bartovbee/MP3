@@ -77,7 +77,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (state.settings.browser_cookie) {
       selectCookieBrowser.value = state.settings.browser_cookie;
     } else {
-      selectCookieBrowser.value = 'auto';
+      selectCookieBrowser.value = 'none';
     }
     if (state.settings.delay_mode) {
       selectDelayMode.value = state.settings.delay_mode;
@@ -311,7 +311,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else if (data.event === 'finished') {
       finishDownloadState(data.failed === 0);
       progressMetrics.textContent = `100% • ${data.success}/${data.total} sukses`;
-      appendLog(`Semua proses unduhan selesai! Folder: ${data.folder}`, 'success');
+      const summary = data.failed === 0
+        ? `Semua unduhan berhasil! ${data.success}/${data.total}. Folder: ${data.folder}`
+        : `Proses selesai dengan kegagalan: ${data.success} sukses, ${data.failed} gagal dari ${data.total}. Periksa pesan error. Folder: ${data.folder}`;
+      appendLog(summary, data.failed === 0 ? 'success' : 'warn');
+      progressStatus.textContent = data.failed === 0 ? 'Semua file berhasil dibuat.' : 'Selesai, tetapi ada file yang gagal.';
     } else if (data.event === 'engine_stopped') {
       if (isDownloading) {
         finishDownloadState(false);
