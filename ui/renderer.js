@@ -40,6 +40,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const terminalScreen = document.getElementById('terminal-screen');
   const btnClearTerminal = document.getElementById('btn-clear-terminal');
+  const btnExportTerminal = document.getElementById('btn-export-terminal');
   const footerUser = document.getElementById('footer-user');
 
   let currentDownloadFolder = '';
@@ -208,6 +209,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   btnOpenPortal.addEventListener('click', () => {
     window.dotuAPI?.openExternalUrl('https://rtrw.cloud');
+  });
+
+  btnExportTerminal.addEventListener('click', async () => {
+    const logText = `MP3 Studio Diagnostic Log\r\nTanggal: ${new Date().toLocaleString()}\r\nVersi: 1.0.0\r\n${'='.repeat(56)}\r\n${terminalScreen.innerText}\r\n`;
+    const result = await window.dotuAPI?.saveLog(logText);
+    if (result?.success) appendLog(`Log berhasil disimpan: ${result.filePath}`, 'success');
+    else if (result?.error) appendLog(`Gagal menyimpan log: ${result.error}`, 'error');
   });
 
   btnClearTerminal.addEventListener('click', () => {
