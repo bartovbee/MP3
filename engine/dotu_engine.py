@@ -161,20 +161,37 @@ def sanitize_filename(name):
     return name[:200] if name else "audio"
 
 
-def find_downloaded_file(folder, title, ext="mp3"):
-    safe = sanitize_filename(title)
+def find_downloaded_file(folder, title, ext="mp3", created_after=None):
+    safe = sanitize_filename(title).casefold()
+    wanted = f".{ext}".casefold()
+    candidates = []
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return None
+    for name in names:
+        if not name.casefold().endswith(wanted):
+            continue
+        full = os.path.join(folder, name)
+        try:
+            if not os.path.isfile(full) or os.path.getsize(full) <= 0:
+                continue
+            if created_after is not None and os.path.getmtime(full) < created_after:
+                continue
+            candidates.append(full)
+        except OSError:
+            continue
+    if not candidates:
+        return None
     exact = os.path.join(folder, f"{safe}.{ext}")
-    if os.path.isfile(exact):
-        return exact
-    for f in os.listdir(folder):
-        if f.lower().endswith(f".{ext}") and safe.lower()[:30] in f.lower():
-            return os.path.join(folder, f)
-    for f in os.listdir(folder):
-        if f.lower().endswith(f".{ext}"):
-            full = os.path.join(folder, f)
-            if os.path.getmtime(full) > time.time() - 120:
-                return full
-    return None
+    for full in candidates:
+        if os.path.basename(full).casefold() == os.path.basename(exact).casefold():
+            return full
+    for full in candidates:
+        if safe and safe[:24] in os.path.basename(full).casefold():
+            return full
+    # If yt-dlp produced exactly one matching output in this job, use it.
+    return candidates[0] if len(candidates) == 1 else None
 
 
 def get_audio_duration(filepath):
@@ -422,7 +439,7 @@ class BatchDownloader:
                 ydl_opts = self.build_ydl_opts(idx, total)
                 ydl_opts["progress_hooks"] = [lambda d: self.progress_hook(d, idx, total)]
 
-                before = {f for f in os.listdir(self.download_folder)}
+                started_at = time.time() - 1.0
                 with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                     info = ydl.extract_info(url, download=False)
                     title = info.get("title", f"audio_{idx}")
@@ -433,7 +450,7 @@ class BatchDownloader:
                     ydl.download([url])
 
                 safe_title = sanitize_filename(title)
-                output_path = find_downloaded_file(self.download_folder, title, self.format_choice)
+                output_path = find_downloaded_file(self.download_folder, title, self.format_choice, created_after=started_at)
                 if not output_path or not os.path.isfile(output_path) or os.path.getsize(output_path) <= 0:
                     # Check newly created files only; never declare success without a verified output.
                     candidates = []
