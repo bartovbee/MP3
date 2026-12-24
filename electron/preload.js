@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('dotuAPI', {
   onWindowStateChange: (callback) => ipcRenderer.on('window-state-changed', (_e, state) => callback(state)),
   pickFolder: (defaultPath) => ipcRenderer.invoke('pick-folder', defaultPath),
   pickTxtFile: () => ipcRenderer.invoke('pick-txt-file'),
+  saveLog: (content) => ipcRenderer.invoke('save-log', content),
   openFolder: (targetPath) => ipcRenderer.invoke('open-folder', targetPath),
   openExternalUrl: (url) => ipcRenderer.invoke('open-external-url', url),
   getInitialState: () => ipcRenderer.invoke('get-initial-state'),
