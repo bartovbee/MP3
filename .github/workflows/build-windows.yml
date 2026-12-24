@@ -1,0 +1,70 @@
+name: Build MP3 Studio for Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Python build dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+          python -m py_compile engine/dotu_engine.py
+
+      - name: Build standalone download engine
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --clean --onefile --console --name mp3-engine --distpath engine/dist --workpath build/pyinstaller --specpath build/pyinstaller --collect-all yt_dlp --collect-all certifi engine/dotu_engine.py
+          if (!(Test-Path "engine/dist/mp3-engine.exe")) { throw "Standalone engine was not created." }
+
+      - name: Download FFmpeg
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:TEMP "ffmpeg-release.zip"
+          $extract = Join-Path $env:TEMP "ffmpeg-release"
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile $archive
+          Expand-Archive -Path $archive -DestinationPath $extract -Force
+          New-Item -ItemType Directory -Force -Path "ffmpeg" | Out-Null
+          $ffmpeg = Get-ChildItem -Path $extract -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1
+          $ffprobe = Get-ChildItem -Path $extract -Recurse -Filter "ffprobe.exe" | Select-Object -First 1
+          if (!$ffmpeg -or !$ffprobe) { throw "FFmpeg binaries not found in downloaded archive." }
+          Copy-Item $ffmpeg.FullName "ffmpeg/ffmpeg.exe" -Force
+          Copy-Item $ffprobe.FullName "ffmpeg/ffprobe.exe" -Force
+
+      - name: Install Node dependencies
+        run: npm install
+
+      - name: Build Windows installer
+        run: npm run dist
+
+      - name: Upload installer and portable build
+        uses: actions/upload-artifact@v4
+        with:
+          name: MP3-Studio-Windows
+          path: |
+            dist/*.exe
+          if-no-files-found: error
+          retention-days: 14
