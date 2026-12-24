@@ -1,0 +1,302 @@
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { spawn } = require('child_process');
+
+let mainWindow = null;
+let currentEngineProcess = null;
+
+const APP_DATA_DIR = path.join(process.env.PROGRAMDATA || 'C:\\ProgramData', 'BartovBee_MP3Studio');
+if (!fs.existsSync(APP_DATA_DIR)) {
+  fs.mkdirSync(APP_DATA_DIR, { recursive: true });
+}
+const SETTINGS_FILE = path.join(APP_DATA_DIR, 'settings.json');
+
+function loadSettings() {
+  if (fs.existsSync(SETTINGS_FILE)) {
+    try {
+      return JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf-8'));
+    } catch (_) {}
+  }
+  return {};
+}
+
+function saveSettings(data) {
+  try {
+    const current = loadSettings();
+    Object.assign(current, data);
+    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(current, null, 2), 'utf-8');
+    return true;
+  } catch (err) {
+    console.error('Failed to save settings:', err);
+    return false;
+  }
+}
+
+function getPythonExecutable() {
+  const localAppData = process.env.LOCALAPPDATA || '';
+  const python314 = path.join(localAppData, 'Python', 'pythoncore-3.14-64', 'python.exe');
+  if (fs.existsSync(python314)) return python314;
+
+  const python312 = path.join(localAppData, 'Programs', 'Python', 'Python312', 'python.exe');
+  if (fs.existsSync(python312)) return python312;
+
+  const python311 = path.join(localAppData, 'Programs', 'Python', 'Python311', 'python.exe');
+  if (fs.existsSync(python311)) return python311;
+
+  return 'python';
+}
+
+function createMainWindow() {
+  mainWindow = new BrowserWindow({
+    title: 'MP3 Studio by rtrw_ : YouTube Audio & Video Slicer Studio',
+    width: 1220,
+    height: 880,
+    minWidth: 1040,
+    minHeight: 700,
+    center: true,
+    frame: false,
+    transparent: true,
+    hasShadow: false,
+    backgroundColor: '#00000000',
+    show: true,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: false
+    }
+  });
+
+  const uiPath = path.resolve(__dirname, '..', 'ui', 'index.html');
+  mainWindow.loadFile(uiPath);
+
+  mainWindow.on('maximize', () => {
+    if (mainWindow) mainWindow.webContents.send('window-state-changed', { isMaximized: true });
+  });
+
+  mainWindow.on('unmaximize', () => {
+    if (mainWindow) mainWindow.webContents.send('window-state-changed', { isMaximized: false });
+  });
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow.show();
+    mainWindow.focus();
+  });
+
+  // Enable F5 / Ctrl+R reload
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if ((input.control && input.key.toLowerCase() === 'r') || input.key === 'F5') {
+      mainWindow.reload();
+      event.preventDefault();
+    }
+    if ((input.control && input.shift && input.key.toLowerCase() === 'i') || input.key === 'F12') {
+      mainWindow.webContents.toggleDevTools();
+      event.preventDefault();
+    }
+  });
+}
+
+// Window control handlers
+ipcMain.on('window-control', (_event, action) => {
+  if (!mainWindow) return;
+  if (action === 'minimize') mainWindow.minimize();
+  else if (action === 'maximize') {
+    if (mainWindow.isMaximized()) mainWindow.unmaximize();
+    else mainWindow.maximize();
+  } else if (action === 'close') {
+    mainWindow.close();
+  }
+});
+
+// App state & settings handlers
+ipcMain.handle('get-initial-state', () => {
+  const settings = loadSettings();
+  const defaultDownloadFolder = path.join(app.getPath('downloads'), 'MP3 StudioDownloads');
+  if (!settings.download_folder) {
+    settings.download_folder = defaultDownloadFolder;
+  }
+  return {
+    settings,
+    currentUser: settings.remember_user || 'Guest',
+    defaultDownloadFolder
+  };
+});
+
+ipcMain.handle('save-settings', (_e, settings) => {
+  return saveSettings(settings);
+});
+
+// File picker handlers
+ipcMain.handle('pick-folder', async (_e, defaultPath) => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Pilih Folder Penyimpanan MP3 Studio',
+    defaultPath: defaultPath || app.getPath('downloads'),
+    properties: ['openDirectory', 'createDirectory']
+  });
+  if (!result.canceled && result.filePaths.length > 0) {
+    const selected = result.filePaths[0];
+    saveSettings({ download_folder: selected });
+    return selected;
+  }
+  return null;
+});
+
+ipcMain.handle('pick-txt-file', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Pilih File Daftar URL YouTube',
+    filters: [{ name: 'Text files', extensions: ['txt'] }, { name: 'All files', extensions: ['*'] }],
+    properties: ['openFile']
+  });
+  if (!result.canceled && result.filePaths.length > 0) {
+    try {
+      const content = fs.readFileSync(result.filePaths[0], 'utf-8');
+      const urls = content
+        .split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(l => l && !l.startsWith('#') && (l.includes('http') || l.includes('youtu')));
+      return { success: true, urls, count: urls.length, filename: path.basename(result.filePaths[0]) };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }
+  return { canceled: true };
+});
+
+ipcMain.handle('open-folder', (_e, targetPath) => {
+  if (targetPath && fs.existsSync(targetPath)) {
+    shell.openPath(targetPath);
+    return true;
+  }
+  return false;
+});
+
+ipcMain.handle('open-external-url', (_e, url) => {
+  if (url) {
+    shell.openExternal(url);
+    return true;
+  }
+  return false;
+});
+
+// Clear cache handler
+ipcMain.handle('clear-cache', async () => {
+  const pyExe = getPythonExecutable();
+  return new Promise((resolve) => {
+    const proc = spawn(pyExe, ['-c', 'import yt_dlp; yt_dlp.YoutubeDL({"quiet":True}).cache.remove()'], {
+      windowsHide: true
+    });
+    proc.on('close', (code) => {
+      resolve(code === 0);
+    });
+  });
+});
+
+// Download execution handler
+ipcMain.handle('start-download', async (_e, config) => {
+  if (currentEngineProcess) {
+    return { error: 'Unduhan sedang berjalan.' };
+  }
+
+  const pyExe = getPythonExecutable();
+  const engineScript = path.resolve(__dirname, '..', 'engine', 'dotu_engine.py');
+  const tempConfigFile = path.join(APP_DATA_DIR, `job_${Date.now()}.json`);
+
+  try {
+    fs.writeFileSync(tempConfigFile, JSON.stringify(config), 'utf-8');
+  } catch (err) {
+    return { error: `Gagal menyiapkan antrean: ${err.message}` };
+  }
+
+  currentEngineProcess = spawn(pyExe, [engineScript, tempConfigFile], {
+    cwd: path.resolve(__dirname, '..'),
+    windowsHide: true,
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+
+  let lineBuffer = '';
+
+  currentEngineProcess.stdout.on('data', (chunk) => {
+    lineBuffer += chunk.toString('utf-8');
+    const lines = lineBuffer.split('\n');
+    lineBuffer = lines.pop(); // keep remainder
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      try {
+        const eventData = JSON.parse(trimmed);
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('engine-event', eventData);
+        }
+      } catch (_) {
+        // Raw text fallback
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('engine-event', {
+            event: 'log',
+            level: 'info',
+            message: trimmed,
+            timestamp: new Date().toLocaleTimeString()
+          });
+        }
+      }
+    }
+  });
+
+  currentEngineProcess.stderr.on('data', (chunk) => {
+    const errText = chunk.toString('utf-8').trim();
+    if (errText && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('engine-event', {
+        event: 'log',
+        level: 'warn',
+        message: errText,
+        timestamp: new Date().toLocaleTimeString()
+      });
+    }
+  });
+
+  currentEngineProcess.on('close', (code) => {
+    currentEngineProcess = null;
+    try {
+      if (fs.existsSync(tempConfigFile)) fs.unlinkSync(tempConfigFile);
+    } catch (_) {}
+
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('engine-event', {
+        event: 'engine_stopped',
+        exitCode: code
+      });
+    }
+  });
+
+  return { success: true };
+});
+
+ipcMain.handle('cancel-download', () => {
+  if (currentEngineProcess) {
+    try {
+      currentEngineProcess.kill();
+      currentEngineProcess = null;
+      return { success: true };
+    } catch (e) {
+      return { success: false, error: e.message };
+    }
+  }
+  return { success: false };
+});
+
+app.whenReady().then(() => {
+  createMainWindow();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (currentEngineProcess) {
+    try { currentEngineProcess.kill(); } catch (_) {}
+  }
+  if (process.platform !== 'darwin') app.quit();
+});
