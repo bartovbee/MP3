@@ -31,6 +31,10 @@
           "ffmpeg.exe",
           "ffprobe.exe"
         ]
+      },
+      {
+        "from": "deno/deno.exe",
+        "to": "deno/deno.exe"
       }
     ],
     "win": {
