@@ -10,7 +10,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   const btnClose = document.getElementById('btn-win-close');
   const liveClock = document.getElementById('live-clock');
 
-  const btnOpenPortal = document.getElementById('btn-open-portal');
   const urlInput = document.getElementById('url-input');
   const urlCounter = document.getElementById('url-counter');
   const btnPasteClip = document.getElementById('btn-paste-clip');
@@ -207,9 +206,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  btnOpenPortal.addEventListener('click', () => {
-    window.dotuAPI?.openExternalUrl('https://rtrw.cloud');
-  });
 
   btnExportTerminal.addEventListener('click', async () => {
     const logText = `MP3 Studio Diagnostic Log\r\nTanggal: ${new Date().toLocaleString()}\r\nVersi: 1.0.0\r\n${'='.repeat(56)}\r\n${terminalScreen.innerText}\r\n`;
