@@ -16,15 +16,29 @@
     "productName": "MP3 Studio",
     "files": [
       "electron/**/*",
-      "engine/**/*",
       "ui/**/*",
-      "package.json",
-      "requirements.txt"
+      "package.json"
     ],
     "extraResources": [
-      { "from": "ffmpeg", "to": "ffmpeg", "filter": ["ffmpeg.exe", "ffprobe.exe"] }
+      {
+        "from": "engine/dist/mp3-engine.exe",
+        "to": "engine/mp3-engine.exe"
+      },
+      {
+        "from": "ffmpeg",
+        "to": "ffmpeg",
+        "filter": [
+          "ffmpeg.exe",
+          "ffprobe.exe"
+        ]
+      }
     ],
-    "win": { "target": "nsis" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
   }
 }
