@@ -74,7 +74,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     folderPathDisplay.textContent = currentDownloadFolder;
     footerUser.textContent = state.currentUser || 'Guest';
 
-    if (state.settings.browser_cookie) {
+    if (state.settings.browser_cookie && state.settings.browser_cookie !== 'auto') {
       selectCookieBrowser.value = state.settings.browser_cookie;
     } else {
       selectCookieBrowser.value = 'none';
@@ -310,7 +310,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       appendLog(`GAGAL: ${data.url} -- ${data.error}`, 'error');
     } else if (data.event === 'finished') {
       finishDownloadState(data.failed === 0);
-      progressMetrics.textContent = `100% • ${data.success}/${data.total} sukses`;
+      progressMetrics.textContent = `${data.success + data.failed}/${data.total} diproses • ${data.success} sukses • ${data.failed} gagal`;
       const summary = data.failed === 0
         ? `Semua unduhan berhasil! ${data.success}/${data.total}. Folder: ${data.folder}`
         : `Proses selesai dengan kegagalan: ${data.success} sukses, ${data.failed} gagal dari ${data.total}. Periksa pesan error. Folder: ${data.folder}`;
