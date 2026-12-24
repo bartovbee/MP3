@@ -1,0 +1,30 @@
+{
+  "name": "mp3-studio",
+  "version": "1.0.0",
+  "description": "MP3 Studio - YouTube audio downloader and batch audio tools",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.bartovbee.mp3studio",
+    "productName": "MP3 Studio",
+    "files": [
+      "electron/**/*",
+      "engine/**/*",
+      "ui/**/*",
+      "package.json",
+      "requirements.txt"
+    ],
+    "extraResources": [
+      { "from": "ffmpeg", "to": "ffmpeg", "filter": ["ffmpeg.exe", "ffprobe.exe"] }
+    ],
+    "win": { "target": "nsis" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+  }
+}
